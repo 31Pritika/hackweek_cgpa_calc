@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GPA / CGPA Calculator — Academic Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink: #0D1226;
+    --ink-2: #161C38;
+    --ink-3: #212A54;
+    --paper: #F1ECE0;
+    --paper-line: rgba(20,20,10,0.09);
+    --paper-dim: #DCD3BE;
+    --brass: #C89B3C;
+    --brass-light: #E7C978;
+    --brass-dim: #8a7442;
+    --teal: #3F8C77;
+    --teal-light: #79C4AC;
+    --ink-text: #1C1A14;
+    --muted: #8B90AC;
+
+    --g-S: #E7C978;
+    --g-A: #CBA24E;
+    --g-B: #B98A3D;
+    --g-C: #C98A52;
+    --g-D: #C97052;
+    --g-E: #C15A47;
+    --g-F: #A63B33;
+  }
+
+  *{ box-sizing: border-box; }
+  ::selection{ background: var(--brass); color: var(--ink); }
+
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 550px at 12% -8%, #202956 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 10%, #17442f30 0%, transparent 55%),
+      var(--ink);
+    color: var(--paper);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding: 40px 20px 90px;
+  }
+
+  .app{ max-width: 940px; margin: 0 auto; }
+
+  /* ================= Masthead ================= */
+  .masthead{
+    display:flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 28px;
+    flex-wrap: wrap;
+    padding-bottom: 26px;
+    animation: fadeUp 0.6s ease both;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--brass-light);
+    display:flex; align-items:center; gap:8px;
+  }
+  .eyebrow::before{ content:''; width:16px; height:1px; background: var(--brass); }
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight: 600;
+    font-size: clamp(30px, 4.5vw, 42px);
+    margin: 8px 0 4px;
+    color: var(--paper);
+    letter-spacing: -0.01em;
+  }
+  .subhead{
+    font-size: 13.5px;
+    color: var(--muted);
+    font-style: italic;
+    font-family: 'Fraunces', serif;
+  }
+
+  /* signature element: CGPA gauge */
+  .gauge-wrap{ position:relative; width:150px; height:150px; flex-shrink:0; }
+  .gauge{
+    width:150px; height:150px; border-radius:50%;
+    background: conic-gradient(var(--brass-light) calc(var(--pct,0)*1%), rgba(255,255,255,0.07) 0);
+    display:flex; align-items:center; justify-content:center;
+    transition: background 0.5s cubic-bezier(.4,.8,.3,1);
+    box-shadow: 0 0 0 1px rgba(200,155,60,0.25), 0 12px 30px rgba(0,0,0,0.35);
+  }
+  .gauge.bump{ animation: sealBump 0.5s cubic-bezier(.34,1.56,.64,1); }
+  .gauge-inner{
+    width:120px; height:120px; border-radius:50%;
+    background: radial-gradient(circle at 35% 30%, var(--ink-3), var(--ink-2));
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.45);
+  }
+  .gauge-value{
+    font-family:'JetBrains Mono', monospace;
+    font-size: 30px; font-weight: 700; color: var(--brass-light); line-height:1;
+  }
+  .gauge-label{
+    font-size: 9.5px; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); margin-top: 5px;
+  }
+  .gauge-tick{
+    position:absolute; top:50%; left:50%; width:2px; height:8px;
+    background: rgba(231,201,120,0.55); border-radius:1px;
+    transform-origin: 50% 68px;
+  }
+
+  @keyframes sealBump{ 0%{transform:scale(1)} 40%{transform:scale(1.09) rotate(-3deg)} 100%{transform:scale(1) rotate(0)} }
+  @keyframes fadeUp{ from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:translateY(0)} }
+
+  /* divider flourish */
+  .flourish{
+    display:flex; align-items:center; gap:10px; margin: 6px 0 24px; color: var(--brass-dim);
+  }
+  .flourish::before, .flourish::after{ content:''; flex:1; height:1px; background: linear-gradient(to right, transparent, var(--brass), transparent); }
+  .flourish span{ font-size:10px; transform: rotate(45deg); width:6px; height:6px; background: var(--brass); display:inline-block; }
+
+  /* ================= Stats ================= */
+  .stats-bar{ display:flex; gap:12px; flex-wrap:wrap; margin-bottom: 22px; }
+  .stat{
+    background: var(--ink-2);
+    border: 1px solid rgba(200,155,60,0.15);
+    border-radius: 12px;
+    padding: 13px 20px;
+    min-width: 132px;
+    flex:1;
+  }
+  .stat span{ display:block; font-family:'JetBrains Mono', monospace; font-size: 22px; font-weight:700; color: var(--paper); }
+  .stat label{ font-size: 10.5px; color: var(--muted); text-transform:uppercase; letter-spacing:1.5px; }
+  #modeIndicator span{ color: var(--brass-light); transition: color 0.3s; }
+  #modeIndicator.whatif span{ color: var(--teal-light); }
+
+  /* ================= Mode toggle (tab style) ================= */
+  .mode-toggle{
+    display:flex; gap: 28px; margin-bottom: 18px; border-bottom: 1px solid rgba(200,155,60,0.15);
+  }
+  .mode-btn{
+    background:none; border:none; cursor:pointer; padding: 10px 2px 14px;
+    font-family:'Inter', sans-serif; font-weight:600; font-size: 14.5px; color: var(--muted);
+    position:relative; transition: color 0.2s;
+  }
+  .mode-btn::after{
+    content:''; position:absolute; left:0; right:0; bottom:-1px; height:2px; background: var(--brass);
+    transform: scaleX(0); transition: transform 0.25s ease;
+  }
+  .mode-btn.active{ color: var(--paper); }
+  .mode-btn.active::after{ transform: scaleX(1); }
+  #whatIfBtn.active{ color: var(--teal-light); }
+  #whatIfBtn.active::after{ background: var(--teal); }
+
+  .whatif-banner{
+    background: rgba(63,140,119,0.13);
+    border: 1px dashed var(--teal);
+    color: var(--teal-light);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height:1.5;
+    margin-bottom: 20px;
+    animation: fadeUp 0.4s ease both;
+  }
+  .hidden{ display:none !important; }
+
+  /* ================= Semester cards ================= */
+  #semesterList{ display:flex; flex-direction:column; gap:18px; margin-bottom: 18px; }
+
+  .semester-card{
+    background: var(--paper);
+    background-image: repeating-linear-gradient(to bottom, transparent, transparent 45px, var(--paper-line) 46px);
+    color: var(--ink-text);
+    border-radius: 16px;
+    padding: 22px 24px 18px;
+    box-shadow: 0 16px 30px rgba(0,0,0,0.28), 0 1px 0 rgba(255,255,255,0.4) inset;
+    position: relative;
+    animation: fadeUp 0.35s ease both;
+    border: 1px solid rgba(0,0,0,0.04);
+  }
+  .semester-card.simulated{
+    background-color: #E6EFEB;
+    background-image: repeating-linear-gradient(to bottom, transparent, transparent 45px, rgba(20,60,45,0.08) 46px);
+    border: 2px dashed var(--teal);
+  }
+  .semester-card.locked{ opacity: 0.68; }
+
+  .semester-head{
+    display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;
+    margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--paper-dim);
+  }
+  .semester-name-input{
+    font-family:'Fraunces', serif; font-size: 20px; font-weight:600;
+    border:none; background:transparent; color: var(--ink-text);
+    border-bottom: 1px dotted transparent; padding: 2px 0; max-width: 260px;
+  }
+  .semester-name-input:focus{ outline:none; border-bottom-color: var(--brass); }
+  .semester-name-input:disabled{ color: var(--ink-text); opacity:1; }
+
+  .head-right{ display:flex; align-items:center; gap:12px; }
+  .sgpa-badge{
+    font-family:'JetBrains Mono', monospace; font-weight:700; font-size: 13.5px;
+    padding: 7px 14px; border-radius: 20px; background: var(--ink); color: var(--brass-light);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.25);
+  }
+  .simulated .sgpa-badge{ background: var(--teal); color: #08201A; }
+
+  .semester-remove{
+    background:none; border:none; color: var(--muted); cursor:pointer; font-size:12.5px;
+    font-family:'Inter',sans-serif; padding: 5px 8px; border-radius: 6px; transition: all 0.15s;
+  }
+  .semester-remove:hover{ color:#fff; background: var(--g-F); }
+
+  /* distribution bar */
+  .dist-bar{
+    display:flex; height:6px; border-radius:4px; overflow:hidden; margin-bottom: 14px;
+    background: var(--paper-dim);
+  }
+  .dist-seg{ height:100%; }
+
+  /* ledger rows instead of a table */
+  .subj-row{
+    display:grid;
+    grid-template-columns: 1fr 64px 76px 30px;
+    align-items:center;
+    gap: 10px;
+    padding: 7px 0;
+    border-left: 3px solid transparent;
+    padding-left: 8px;
+    margin-left: -8px;
+    border-radius: 4px;
+    transition: background 0.15s;
+  }
+  .subj-row:hover{ background: rgba(0,0,0,0.025); }
+  .subj-row .col-head{
+    font-size: 10.5px; text-transform:uppercase; letter-spacing:1.2px; color: var(--muted);
+    border-left:none; padding-bottom: 4px;
+  }
+
+  .subj-name{
+    width:100%; border:none; border-bottom: 1px dotted var(--paper-dim);
+    background: transparent; padding: 6px 2px; font-family:'Inter', sans-serif;
+    font-size: 14px; color: var(--ink-text);
+  }
+  .subj-name:focus{ outline:none; border-bottom-color: var(--brass); }
+  .subj-name::placeholder{ color: #b3ab98; font-style: italic; }
+
+  .credit-input{
+    width: 56px; border:1px solid var(--paper-dim); background:#fff; border-radius:6px;
+    padding: 6px 8px; font-family:'JetBrains Mono', monospace; font-size: 13px; color: var(--ink-text);
+    text-align:center;
+  }
+  .credit-input:focus{ outline:none; border-color: var(--brass); }
+
+  select.grade-select{
+    width: 72px; border:1px solid var(--paper-dim); background:#fff; border-radius:6px;
+    padding: 6px 8px; font-family:'JetBrains Mono', monospace; font-size: 13px; font-weight:700;
+    text-align:center; appearance:none; cursor:pointer;
+  }
+  select.grade-select:focus{ outline:none; border-color: var(--brass); }
+
+  .row-remove{
+    background:none; border:none; color:#b3ab98; cursor:pointer; font-size:15px; line-height:1;
+    padding: 4px; border-radius: 5px; transition: all 0.15s;
+  }
+  .row-remove:hover{ color:#fff; background: var(--g-F); }
+
+  .add-subject-btn{
+    margin-top: 12px;
+    background: transparent;
+    border: 1px dashed var(--brass);
+    color: var(--brass-dim);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight:600;
+    cursor:pointer;
+    transition: all 0.15s;
+  }
+  .add-subject-btn:hover{ background: rgba(200,155,60,0.1); border-color: var(--brass-light); }
+  .simulated .add-subject-btn{ border-color: var(--teal); color: #1f5544; }
+  .simulated .add-subject-btn:hover{ background: rgba(63,140,119,0.1); }
+
+  .add-semester-btn{
+    width:100%; padding: 17px; border-radius: 14px; border: 1px solid rgba(200,155,60,0.25);
+    background: var(--ink-2); color: var(--brass-light); font-family:'Inter', sans-serif;
+    font-weight:700; font-size: 15px; cursor:pointer; margin-bottom: 30px;
+    transition: all 0.2s; letter-spacing: 0.3px;
+  }
+  .add-semester-btn:hover{ background: var(--ink-3); transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,0.3); }
+  body.whatif-mode .add-semester-btn{ color: var(--teal-light); border-color: rgba(63,140,119,0.35); }
+
+  /* ================= Legend ================= */
+  .legend-card{
+    background: var(--ink-2);
+    border: 1px solid rgba(200,155,60,0.15);
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+  .legend-card h3{
+    font-family:'Fraunces', serif; font-size: 16px; margin:0 0 14px; color: var(--brass-light);
+    display:flex; align-items:center; gap: 8px;
+  }
+  .legend-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(112px,1fr)); gap:8px; }
+  .legend-item{
+    font-family:'JetBrains Mono', monospace; font-size:12.5px;
+    background: var(--ink); border-radius:8px; padding: 9px 11px;
+    display:flex; justify-content:space-between; align-items:center; color: var(--paper);
+    border-left: 3px solid var(--chip, var(--brass));
+  }
+  .legend-item b{ font-size:14px; }
+
+  .empty-state{
+    text-align:center; color: var(--muted); padding: 34px 10px; font-size: 14px;
+    border: 1px dashed rgba(200,155,60,0.25); border-radius: 14px; margin-bottom: 18px;
+  }
+
+  @media (max-width: 600px){
+    h1{ font-size: 28px; }
+    .gauge-wrap, .gauge, .gauge-inner{ width: 108px; height:108px; }
+    .gauge-inner{ width:84px; height:84px; }
+    .gauge-value{ font-size:22px; }
+    .subj-row{ grid-template-columns: 1fr 52px 64px 24px; gap:6px; }
+    .masthead{ align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <header class="masthead">
+    <div class="brand">
+      <div class="eyebrow">Academic Ledger</div>
+      <h1>GPA / CGPA Calculator</h1>
+      <div class="subhead">CBIT · 10-point scale</div>
+    </div>
+    <div class="gauge-wrap">
+      <div class="gauge" id="gauge" style="--pct:0">
+        <div class="gauge-inner">
+          <div class="gauge-value" id="cgpaValue">—</div>
+          <div class="gauge-label">CGPA</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="flourish"><span></span></div>
+
+  <div class="stats-bar">
+    <div class="stat"><span id="totalCredits">0</span><label>Credits Counted</label></div>
+    <div class="stat"><span id="semesterCount">0</span><label>Semesters</label></div>
+    <div class="stat" id="modeIndicator"><span>Real Records</span><label>Current View</label></div>
+  </div>
+
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="realBtn">Real Records</button>
+    <button class="mode-btn" id="whatIfBtn">What-If Simulation</button>
+  </div>
+
+  <div class="whatif-banner hidden" id="whatIfBanner">
+    Your real semesters are shown locked below and folded into this projection. Anything you add here is a simulated future semester — it only affects this "what could my CGPA be by graduation" view and is discarded when you switch back.
+  </div>
+
+  <div id="semesterList"></div>
+
+  <button class="add-semester-btn" id="addSemesterBtn">+ Add Semester</button>
+
+  <div class="legend-card">
+    <h3>Grading Key</h3>
+    <div class="legend-grid">
+      <div class="legend-item" style="--chip: var(--g-S)"><span>S · 90–100</span><b>10</b></div>
+      <div class="legend-item" style="--chip: var(--g-A)"><span>A · 80–89</span><b>9</b></div>
+      <div class="legend-item" style="--chip: var(--g-B)"><span>B · 70–79</span><b>8</b></div>
+      <div class="legend-item" style="--chip: var(--g-C)"><span>C · 60–69</span><b>7</b></div>
+      <div class="legend-item" style="--chip: var(--g-D)"><span>D · 50–59</span><b>6</b></div>
+      <div class="legend-item" style="--chip: var(--g-E)"><span>E · 40–49</span><b>5</b></div>
+      <div class="legend-item" style="--chip: var(--g-F)"><span>F · &lt;40 (Fail)</span><b>0</b></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const GRADE_POINTS = { S:10, A:9, B:8, C:7, D:6, E:5, F:0 };
+  const GRADES = ['S','A','B','C','D','E','F'];
+  const GRADE_COLOR_VAR = { S:'--g-S', A:'--g-A', B:'--g-B', C:'--g-C', D:'--g-D', E:'--g-E', F:'--g-F' };
+
+  let uid = 1;
+  const newId = () => uid++;
+
+  let realSemesters = [];
+  let whatIfSemesters = [];
+  let mode = 'real';
+
+  function makeSubject(){ return { id: newId(), name:'', credits:3, grade:'A' }; }
+  function makeSemester(defaultName){ return { id: newId(), name: defaultName, subjects:[ makeSubject() ] }; }
+
+  realSemesters.push(makeSemester('Semester 1'));
+
+  function sgpaOf(semester){
+    let creditSum=0, pointSum=0;
+    semester.subjects.forEach(s=>{
+      const c = Number(s.credits) || 0;
+      creditSum += c;
+      pointSum += c * (GRADE_POINTS[s.grade] ?? 0);
+    });
+    return creditSum>0 ? pointSum/creditSum : 0;
+  }
+
+  function cgpaOf(semesters){
+    let creditSum=0, pointSum=0;
+    semesters.forEach(sem=> sem.subjects.forEach(s=>{
+      const c = Number(s.credits) || 0;
+      creditSum += c;
+      pointSum += c * (GRADE_POINTS[s.grade] ?? 0);
+    }));
+    return { cgpa: creditSum>0 ? pointSum/creditSum : 0, credits: creditSum };
+  }
+
+  const fmt = n => n.toFixed(2);
+
+  function render(){
+    const list = document.getElementById('semesterList');
+    list.innerHTML = '';
+
+    const activeSemesters = mode === 'real' ? realSemesters : [...realSemesters, ...whatIfSemesters];
+
+    if (realSemesters.length === 0 && (mode==='real' || whatIfSemesters.length===0)) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-state';
+      empty.textContent = 'No semesters yet — add one to start tracking your GPA.';
+      list.appendChild(empty);
+    }
+
+    realSemesters.forEach(sem=>{
+      list.appendChild(renderSemesterCard(sem, { locked: mode==='whatif', simulated:false }));
+    });
+
+    if (mode === 'whatif') {
+      whatIfSemesters.forEach(sem=>{
+        list.appendChild(renderSemesterCard(sem, { locked:false, simulated:true }));
+      });
+    }
+
+    const { cgpa, credits } = cgpaOf(activeSemesters);
+    const gauge = document.getElementById('gauge');
+    const valueEl = document.getElementById('cgpaValue');
+    const prevText = valueEl.textContent;
+    const nextText = credits>0 ? fmt(cgpa) : '—';
+    valueEl.textContent = nextText;
+    gauge.style.setProperty('--pct', credits>0 ? (cgpa/10*100).toFixed(1) : 0);
+    if (prevText !== nextText) {
+      gauge.classList.remove('bump'); void gauge.offsetWidth; gauge.classList.add('bump');
+    }
+
+    document.getElementById('totalCredits').textContent = credits;
+    document.getElementById('semesterCount').textContent = activeSemesters.length;
+
+    const modeIndicator = document.getElementById('modeIndicator');
+    if (mode==='real') {
+      modeIndicator.innerHTML = '<span>Real Records</span><label>Current View</label>';
+      modeIndicator.classList.remove('whatif');
+    } else {
+      modeIndicator.innerHTML = '<span>Projected</span><label>Current View</label>';
+      modeIndicator.classList.add('whatif');
+    }
+  }
+
+  function renderSemesterCard(sem, opts){
+    const card = document.createElement('div');
+    card.className = 'semester-card' + (opts.simulated?' simulated':'') + (opts.locked?' locked':'');
+    card.dataset.id = sem.id;
+
+    const head = document.createElement('div');
+    head.className = 'semester-head';
+
+    const nameInput = document.createElement('input');
+    nameInput.className = 'semester-name-input';
+    nameInput.value = sem.name;
+    nameInput.disabled = opts.locked;
+    nameInput.placeholder = 'Semester name';
+    nameInput.addEventListener('input', e=>{ sem.name = e.target.value; });
+
+    const right = document.createElement('div');
+    right.className = 'head-right';
+
+    const badge = document.createElement('div');
+    badge.className = 'sgpa-badge';
+    badge.textContent = 'SGPA ' + fmt(sgpaOf(sem));
+    right.appendChild(badge);
+
+    if (!opts.locked){
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'semester-remove';
+      removeBtn.textContent = '✕ Remove';
+      removeBtn.addEventListener('click', ()=>{
+        const arr = opts.simulated ? whatIfSemesters : realSemesters;
+        const idx = arr.findIndex(s=>s.id===sem.id);
+        if (idx>-1) arr.splice(idx,1);
+        render();
+      });
+      right.appendChild(removeBtn);
+    }
+
+    head.appendChild(nameInput);
+    head.appendChild(right);
+    card.appendChild(head);
+
+    // distribution bar
+    const dist = document.createElement('div');
+    dist.className = 'dist-bar';
+    const totalCredits = sem.subjects.reduce((a,s)=>a+(Number(s.credits)||0),0);
+    if (totalCredits > 0) {
+      sem.subjects.forEach(s=>{
+        const c = Number(s.credits)||0;
+        if (c<=0) return;
+        const seg = document.createElement('div');
+        seg.className = 'dist-seg';
+        seg.style.width = (c/totalCredits*100)+'%';
+        seg.style.background = `var(${GRADE_COLOR_VAR[s.grade]})`;
+        dist.appendChild(seg);
+      });
+    }
+    card.appendChild(dist);
+
+    // column headers
+    const colHead = document.createElement('div');
+    colHead.className = 'subj-row col-head';
+    colHead.innerHTML = '<div>Subject</div><div>Credits</div><div>Grade</div><div></div>';
+    card.appendChild(colHead);
+
+    sem.subjects.forEach(sub=>{
+      const row = document.createElement('div');
+      row.className = 'subj-row';
+      row.style.borderLeftColor = `var(${GRADE_COLOR_VAR[sub.grade]})`;
+
+      const nameField = document.createElement('input');
+      nameField.className = 'subj-name';
+      nameField.value = sub.name;
+      nameField.placeholder = 'e.g. Data Structures';
+      nameField.disabled = opts.locked;
+      nameField.addEventListener('input', e=>{ sub.name = e.target.value; });
+
+      const creditField = document.createElement('input');
+      creditField.type = 'number';
+      creditField.className = 'credit-input';
+      creditField.min = '0'; creditField.max = '10';
+      creditField.value = sub.credits;
+      creditField.disabled = opts.locked;
+      creditField.addEventListener('input', e=>{
+        sub.credits = e.target.value===''? 0 : Number(e.target.value);
+        render();
+      });
+
+      const gradeSelect = document.createElement('select');
+      gradeSelect.className = 'grade-select';
+      GRADES.forEach(g=>{
+        const o = document.createElement('option');
+        o.value = g; o.textContent = g;
+        if (g===sub.grade) o.selected = true;
+        gradeSelect.appendChild(o);
+      });
+      gradeSelect.disabled = opts.locked;
+      gradeSelect.addEventListener('change', e=>{ sub.grade = e.target.value; render(); });
+
+      const removeCell = document.createElement('div');
+      if (!opts.locked){
+        const rm = document.createElement('button');
+        rm.className = 'row-remove';
+        rm.textContent = '✕';
+        rm.title = 'Remove subject';
+        rm.addEventListener('click', ()=>{
+          const idx = sem.subjects.findIndex(s=>s.id===sub.id);
+          if (idx>-1) sem.subjects.splice(idx,1);
+          render();
+        });
+        removeCell.appendChild(rm);
+      }
+
+      row.appendChild(nameField);
+      row.appendChild(creditField);
+      row.appendChild(gradeSelect);
+      row.appendChild(removeCell);
+      card.appendChild(row);
+    });
+
+    if (!opts.locked){
+      const addSubjBtn = document.createElement('button');
+      addSubjBtn.className = 'add-subject-btn';
+      addSubjBtn.textContent = '+ Add Subject';
+      addSubjBtn.addEventListener('click', ()=>{ sem.subjects.push(makeSubject()); render(); });
+      card.appendChild(addSubjBtn);
+    }
+
+    return card;
+  }
+
+  document.getElementById('addSemesterBtn').addEventListener('click', ()=>{
+    if (mode==='real'){
+      realSemesters.push(makeSemester('Semester ' + (realSemesters.length+1)));
+    } else {
+      const nextNum = realSemesters.length + whatIfSemesters.length + 1;
+      whatIfSemesters.push(makeSemester('Projected Sem ' + nextNum));
+    }
+    render();
+  });
+
+  document.getElementById('realBtn').addEventListener('click', ()=>{
+    mode = 'real';
+    document.getElementById('realBtn').classList.add('active');
+    document.getElementById('whatIfBtn').classList.remove('active');
+    document.getElementById('whatIfBanner').classList.add('hidden');
+    document.body.classList.remove('whatif-mode');
+    render();
+  });
+
+  document.getElementById('whatIfBtn').addEventListener('click', ()=>{
+    mode = 'whatif';
+    document.getElementById('whatIfBtn').classList.add('active');
+    document.getElementById('realBtn').classList.remove('active');
+    document.getElementById('whatIfBanner').classList.remove('hidden');
+    document.body.classList.add('whatif-mode');
+    if (whatIfSemesters.length===0){
+      whatIfSemesters.push(makeSemester('Projected Sem ' + (realSemesters.length+1)));
+    }
+    render();
+  });
+
+  render();
+})();
+</script>
+
+</body>
+</html>
